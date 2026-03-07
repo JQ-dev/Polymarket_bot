@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — LMSR Bot{% endblock %}
+
+{% block content %}
+<div class="flex mb-1">
+    <h1>Dashboard</h1>
+    <div style="margin-left: auto;">
+        {% if bot_state.is_running %}
+            <button class="btn btn-red" onclick="stopBot()">Stop Bot</button>
+        {% else %}
+            <button class="btn btn-green" onclick="startBot()">Start Bot</button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="cards">
+    <div class="card">
+        <div class="label">Status</div>
+        <div class="value">
+            {% if bot_state.is_running %}
+                <span class="text-green">Running</span>
+            {% else %}
+                <span class="text-red">Stopped</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Total Trades</div>
+        <div class="value">{{ stats.total_trades }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Total P&amp;L</div>
+        <div class="value {% if stats.total_pnl >= 0 %}positive{% else %}negative{% endif %}">
+            ${{ "%.2f"|format(stats.total_pnl) }}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Win Rate</div>
+        <div class="value {% if stats.win_rate >= 50 %}positive{% else %}negative{% endif %}">
+            {{ stats.win_rate }}%
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Volume (USDC)</div>
+        <div class="value">${{ "%.2f"|format(stats.total_volume_usdc) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Markets</div>
+        <div class="value">{{ stats.markets_traded }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Avg Edge</div>
+        <div class="value">{{ "%.2f"|format(stats.avg_edge * 100) }}%</div>
+    </div>
+    <div class="card">
+        <div class="label">Mode</div>
+        <div class="value" style="font-size:1.1rem;">
+            {% if config.dry_run %}
+                <span class="badge badge-yellow">DRY RUN</span>
+            {% else %}
+                <span class="badge badge-green">LIVE</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Config summary -->
+<div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+    <div class="card">
+        <div class="label">Kelly Fraction</div>
+        <div class="value" style="font-size:1.2rem;">{{ config.kelly_fraction }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Bankroll</div>
+        <div class="value" style="font-size:1.2rem;">${{ "%.0f"|format(config.bankroll_usdc) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Max Position</div>
+        <div class="value" style="font-size:1.2rem;">${{ "%.0f"|format(config.max_position_usdc) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Daily Loss Limit</div>
+        <div class="value" style="font-size:1.2rem;">${{ "%.0f"|format(config.max_daily_loss_usdc) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Min Edge</div>
+        <div class="value" style="font-size:1.2rem;">{{ "%.1f"|format(config.min_edge * 100) }}%</div>
+    </div>
+</div>
+
+<!-- Recent Trades -->
+<div class="table-wrap">
+    <div class="table-header">
+        <h2>Recent Trades</h2>
+        <a href="/trades" class="btn btn-blue" style="font-size:0.8rem;">View All</a>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Market</th>
+                <th>Side</th>
+                <th>Price</th>
+                <th>True Prob</th>
+                <th>Edge</th>
+                <th>Size</th>
+                <th>Status</th>
+                <th>P&L</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for trade in recent_trades %}
+            <tr>
+                <td class="mono text-dim" style="font-size:0.8rem;">
+                    {{ trade.timestamp | int | abs }}
+                </td>
+                <td class="truncate" title="{{ trade.condition_id }}">
+                    {{ trade.condition_id[:12] }}...
+                </td>
+                <td>
+                    <span class="badge {% if trade.outcome == 0 %}badge-green{% else %}badge-red{% endif %}">
+                        {{ "YES" if trade.outcome == 0 else "NO" }}
+                    </span>
+                </td>
+                <td class="mono">{{ "%.2f"|format(trade.market_price * 100) }}c</td>
+                <td class="mono">{{ "%.2f"|format(trade.true_prob * 100) }}%</td>
+                <td class="mono {% if trade.edge > 0 %}text-green{% else %}text-red{% endif %}">
+                    {{ "%+.1f"|format(trade.edge * 100) }}%
+                </td>
+                <td class="mono">${{ "%.2f"|format(trade.size_usdc) }}</td>
+                <td>
+                    <span class="badge {% if trade.status == 'FILLED' %}badge-green{% elif trade.status == 'SIMULATED' %}badge-yellow{% else %}badge-red{% endif %}">
+                        {{ trade.status }}
+                    </span>
+                </td>
+                <td class="mono">
+                    {% if trade.resolved_pnl is not none %}
+                        <span class="{% if trade.resolved_pnl >= 0 %}text-green{% else %}text-red{% endif %}">
+                            ${{ "%+.2f"|format(trade.resolved_pnl) }}
+                        </span>
+                    {% else %}
+                        <span class="text-dim">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="text-dim" style="text-align:center; padding:2rem;">No trades yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Event Log -->
+<div class="table-wrap">
+    <div class="table-header">
+        <h2>Recent Events</h2>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for event in events %}
+            <tr>
+                <td class="mono text-dim" style="font-size:0.8rem;">{{ event.datetime[:19] }}</td>
+                <td>
+                    <span class="badge
+                        {% if event.event_type == 'BOT_START' %}badge-green
+                        {% elif event.event_type == 'BOT_STOP' %}badge-red
+                        {% elif event.event_type == 'TRADE' %}badge-blue
+                        {% else %}badge-purple{% endif %}">
+                        {{ event.event_type }}
+                    </span>
+                </td>
+                <td>{{ event.message }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-dim" style="text-align:center; padding:2rem;">No events yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Auto-refresh dashboard every 15s when bot is running
+    {% if bot_state.is_running %}
+    setInterval(() => location.reload(), 15000);
+    {% endif %}
+</script>
+{% endblock %}

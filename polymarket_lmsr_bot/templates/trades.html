@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Trade History — LMSR Bot{% endblock %}
+
+{% block content %}
+<h1>Trade History</h1>
+<p class="text-dim mb-1">{{ total_trades }} total trades recorded</p>
+
+<!-- Filters -->
+<div class="card mb-1">
+    <form method="GET" action="/trades" class="flex" style="flex-wrap: wrap;">
+        <div class="form-group" style="margin-bottom:0; min-width:200px;">
+            <label>Market ID</label>
+            <input type="text" name="market" value="{{ market_filter }}" placeholder="Filter by condition ID...">
+        </div>
+        <div class="form-group" style="margin-bottom:0; min-width:140px;">
+            <label>Status</label>
+            <select name="status">
+                <option value="">All</option>
+                <option value="FILLED" {% if status_filter == 'FILLED' %}selected{% endif %}>Filled</option>
+                <option value="SIMULATED" {% if status_filter == 'SIMULATED' %}selected{% endif %}>Simulated</option>
+                <option value="FAILED" {% if status_filter == 'FAILED' %}selected{% endif %}>Failed</option>
+            </select>
+        </div>
+        <div style="align-self: flex-end;">
+            <button type="submit" class="btn btn-blue">Filter</button>
+        </div>
+    </form>
+</div>
+
+<!-- Trades Table -->
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Time (UTC)</th>
+                <th>Market</th>
+                <th>Outcome</th>
+                <th>Side</th>
+                <th>Mkt Price</th>
+                <th>True Prob</th>
+                <th>Edge</th>
+                <th>EV</th>
+                <th>Kelly %</th>
+                <th>Size</th>
+                <th>Status</th>
+                <th>Resolved</th>
+                <th>P&L</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in trades %}
+            <tr>
+                <td class="text-dim">{{ t.id }}</td>
+                <td class="mono text-dim" style="font-size:0.78rem; white-space:nowrap;">
+                    {{ t.timestamp | int | abs }}
+                </td>
+                <td class="truncate" title="{{ t.condition_id }}">{{ t.condition_id[:14] }}...</td>
+                <td>
+                    <span class="badge {% if t.outcome == 0 %}badge-green{% else %}badge-red{% endif %}">
+                        {{ "YES" if t.outcome == 0 else "NO" }}
+                    </span>
+                </td>
+                <td>{{ t.side }}</td>
+                <td class="mono">{{ "%.2f"|format(t.market_price * 100) }}c</td>
+                <td class="mono">{{ "%.2f"|format(t.true_prob * 100) }}%</td>
+                <td class="mono {% if t.edge > 0 %}text-green{% else %}text-red{% endif %}">
+                    {{ "%+.2f"|format(t.edge * 100) }}%
+                </td>
+                <td class="mono {% if t.expected_value > 0 %}text-green{% else %}text-red{% endif %}">
+                    {{ "%+.4f"|format(t.expected_value) }}
+                </td>
+                <td class="mono">{{ "%.1f"|format(t.kelly_fraction * 100) }}%</td>
+                <td class="mono">${{ "%.2f"|format(t.size_usdc) }}</td>
+                <td>
+                    <span class="badge {% if t.status == 'FILLED' %}badge-green{% elif t.status == 'SIMULATED' %}badge-yellow{% else %}badge-red{% endif %}">
+                        {{ t.status }}
+                    </span>
+                </td>
+                <td>
+                    {% if t.resolved %}
+                        <span class="badge badge-purple">
+                            {{ "YES" if t.resolved_outcome == 0 else "NO" }}
+                        </span>
+                    {% else %}
+                        <span class="text-dim">Pending</span>
+                    {% endif %}
+                </td>
+                <td class="mono">
+                    {% if t.resolved_pnl is not none %}
+                        <span class="{% if t.resolved_pnl >= 0 %}text-green{% else %}text-red{% endif %}">
+                            ${{ "%+.2f"|format(t.resolved_pnl) }}
+                        </span>
+                    {% else %}
+                        <span class="text-dim">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="14" class="text-dim" style="text-align:center; padding:2rem;">No trades found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}
+        <a href="?page={{ page - 1 }}&market={{ market_filter }}&status={{ status_filter }}">&laquo; Prev</a>
+    {% endif %}
+    {% for p in range(1, total_pages + 1) %}
+        {% if p <= 3 or p > total_pages - 3 or (p >= page - 1 and p <= page + 1) %}
+            <a href="?page={{ p }}&market={{ market_filter }}&status={{ status_filter }}"
+               class="{% if p == page %}active{% endif %}">{{ p }}</a>
+        {% elif p == 4 or p == total_pages - 3 %}
+            <span class="text-dim" style="padding: 0.4rem;">...</span>
+        {% endif %}
+    {% endfor %}
+    {% if page < total_pages %}
+        <a href="?page={{ page + 1 }}&market={{ market_filter }}&status={{ status_filter }}">Next &raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

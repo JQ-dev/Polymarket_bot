@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LMSR Bot Dashboard{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --surface2: #242836;
+            --border: #2d3348;
+            --text: #e4e6f0;
+            --text-dim: #8b8fa3;
+            --green: #22c55e;
+            --red: #ef4444;
+            --blue: #3b82f6;
+            --yellow: #eab308;
+            --purple: #a855f7;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        /* Nav */
+        nav {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+            display: flex;
+            align-items: center;
+            height: 56px;
+            gap: 2rem;
+        }
+        nav .logo {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--blue);
+            text-decoration: none;
+        }
+        nav .links { display: flex; gap: 0.5rem; }
+        nav .links a {
+            color: var(--text-dim);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            transition: all 0.15s;
+        }
+        nav .links a:hover, nav .links a.active {
+            color: var(--text);
+            background: var(--surface2);
+        }
+        nav .status-pill {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.85rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        nav .status-pill.running { background: rgba(34,197,94,0.15); color: var(--green); }
+        nav .status-pill.stopped { background: rgba(239,68,68,0.15); color: var(--red); }
+        nav .status-pill .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+        }
+        nav .status-pill.running .dot { background: var(--green); animation: pulse 2s infinite; }
+        nav .status-pill.stopped .dot { background: var(--red); }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        /* Layout */
+        .container { max-width: 1280px; margin: 0 auto; padding: 1.5rem 2rem; }
+        h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+        h2 { font-size: 1.15rem; margin-bottom: 0.75rem; color: var(--text-dim); font-weight: 500; }
+        /* Cards */
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem;
+        }
+        .card .label { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem; }
+        .card .value { font-size: 1.6rem; font-weight: 700; }
+        .card .value.positive { color: var(--green); }
+        .card .value.negative { color: var(--red); }
+        /* Table */
+        .table-wrap {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .table-header h2 { margin: 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            color: var(--text-dim);
+            font-weight: 500;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--border);
+        }
+        td {
+            padding: 0.7rem 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover { background: var(--surface2); }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge-green { background: rgba(34,197,94,0.15); color: var(--green); }
+        .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+        .badge-blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+        .badge-yellow { background: rgba(234,179,8,0.15); color: var(--yellow); }
+        .badge-purple { background: rgba(168,85,247,0.15); color: var(--purple); }
+        /* Buttons */
+        .btn {
+            padding: 0.55rem 1.2rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn-green { background: var(--green); color: #000; }
+        .btn-green:hover { opacity: 0.85; }
+        .btn-red { background: var(--red); color: #fff; }
+        .btn-red:hover { opacity: 0.85; }
+        .btn-blue { background: var(--blue); color: #fff; }
+        .btn-blue:hover { opacity: 0.85; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        /* Forms */
+        .form-group { margin-bottom: 1rem; }
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 0.3rem;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text);
+            font-size: 0.9rem;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--blue);
+        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1rem;
+        }
+        .pagination a {
+            padding: 0.4rem 0.8rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 0.85rem;
+        }
+        .pagination a.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+        /* Utility */
+        .text-green { color: var(--green); }
+        .text-red { color: var(--red); }
+        .text-dim { color: var(--text-dim); }
+        .text-right { text-align: right; }
+        .mono { font-family: 'SF Mono', 'Fira Code', monospace; }
+        .mt-1 { margin-top: 1rem; }
+        .mb-1 { margin-bottom: 1rem; }
+        .flex { display: flex; gap: 0.75rem; align-items: center; }
+        .truncate { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            padding: 0.85rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: none;
+            z-index: 100;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success { background: var(--green); color: #000; }
+        .toast.error { background: var(--red); color: #fff; }
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="/" class="logo">LMSR Bot</a>
+        <div class="links">
+            <a href="/" class="{% if request.path == '/' %}active{% endif %}">Dashboard</a>
+            <a href="/trades" class="{% if request.path == '/trades' %}active{% endif %}">Trades</a>
+            <a href="/reports" class="{% if request.path == '/reports' %}active{% endif %}">Reports</a>
+            <a href="/settings" class="{% if request.path == '/settings' %}active{% endif %}">Settings</a>
+        </div>
+        <div id="status-pill" class="status-pill stopped">
+            <span class="dot"></span>
+            <span id="status-text">Stopped</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast ' + type;
+            t.style.display = 'block';
+            setTimeout(() => { t.style.display = 'none'; }, 3000);
+        }
+
+        function updateStatusPill() {
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    const pill = document.getElementById('status-pill');
+                    const text = document.getElementById('status-text');
+                    if (data.is_running) {
+                        pill.className = 'status-pill running';
+                        const mins = Math.floor(data.uptime_seconds / 60);
+                        text.textContent = 'Running (' + mins + 'm)';
+                    } else {
+                        pill.className = 'status-pill stopped';
+                        text.textContent = 'Stopped';
+                    }
+                })
+                .catch(() => {});
+        }
+
+        async function startBot() {
+            const resp = await fetch('/api/start', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({})
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast('Bot started');
+                updateStatusPill();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast(data.error || 'Failed to start', 'error');
+            }
+        }
+
+        async function stopBot() {
+            const resp = await fetch('/api/stop', { method: 'POST' });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast('Bot stopped');
+                updateStatusPill();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast(data.error || 'Failed to stop', 'error');
+            }
+        }
+
+        // Poll status every 10s
+        setInterval(updateStatusPill, 10000);
+        updateStatusPill();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Reports — LMSR Bot{% endblock %}
+
+{% block content %}
+<h1>Performance Reports</h1>
+
+<!-- Overall Stats -->
+<h2>All-Time Performance</h2>
+<div class="cards">
+    <div class="card">
+        <div class="label">Total Trades</div>
+        <div class="value">{{ stats.total_trades }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Resolved</div>
+        <div class="value">{{ stats.resolved_trades }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Total P&amp;L</div>
+        <div class="value {% if stats.total_pnl >= 0 %}positive{% else %}negative{% endif %}">
+            ${{ "%+.2f"|format(stats.total_pnl) }}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Win Rate</div>
+        <div class="value {% if stats.win_rate >= 50 %}positive{% else %}negative{% endif %}">
+            {{ stats.win_rate }}%
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Winners</div>
+        <div class="value text-green">{{ stats.winning_trades }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Losers</div>
+        <div class="value text-red">{{ stats.losing_trades }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Total Volume</div>
+        <div class="value">${{ "%.2f"|format(stats.total_volume_usdc) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Avg Edge</div>
+        <div class="value">{{ "%.2f"|format(stats.avg_edge * 100) }}%</div>
+    </div>
+</div>
+
+<!-- P&L Chart (text-based) -->
+<div class="card mb-1">
+    <h2>Cumulative P&L</h2>
+    <div id="pnl-chart" style="height: 200px; display: flex; align-items: flex-end; gap: 2px; padding-top: 1rem;">
+        {% set ns = namespace(cumulative=0) %}
+        {% for s in daily_summaries | reverse %}
+            {% set ns.cumulative = ns.cumulative + s.realized_pnl %}
+            {% set bar_height = [([ns.cumulative * 2, -80] | max), 80] | min %}
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;">
+                <div style="
+                    width: 100%;
+                    max-width: 40px;
+                    height: {{ ([bar_height | abs, 4] | max) }}%;
+                    background: {% if ns.cumulative >= 0 %}var(--green){% else %}var(--red){% endif %};
+                    border-radius: 3px 3px 0 0;
+                    min-height: 4px;
+                    opacity: 0.7;
+                " title="{{ s.date }}: ${{ '%.2f' | format(ns.cumulative) }}"></div>
+                <div class="text-dim" style="font-size: 0.6rem; margin-top: 4px; transform: rotate(-45deg); white-space: nowrap;">
+                    {{ s.date[5:] }}
+                </div>
+            </div>
+        {% else %}
+            <div class="text-dim" style="width: 100%; text-align: center; padding: 3rem;">
+                No daily data yet. Start trading to see P&L chart.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Daily Breakdown -->
+<div class="table-wrap">
+    <div class="table-header">
+        <h2>Daily Breakdown</h2>
+        <div class="flex">
+            <a href="?days=7" class="btn btn-blue" style="font-size:0.75rem;">7d</a>
+            <a href="?days=30" class="btn btn-blue" style="font-size:0.75rem;">30d</a>
+            <a href="?days=90" class="btn btn-blue" style="font-size:0.75rem;">90d</a>
+        </div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Trades</th>
+                <th>W/L</th>
+                <th>Volume</th>
+                <th>Realized P&L</th>
+                <th>Unrealized</th>
+                <th>Best</th>
+                <th>Worst</th>
+                <th>Avg Edge</th>
+                <th>Markets</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in daily_summaries %}
+            <tr>
+                <td class="mono">{{ s.date }}</td>
+                <td>{{ s.total_trades }}</td>
+                <td>
+                    <span class="text-green">{{ s.winning_trades }}</span> /
+                    <span class="text-red">{{ s.losing_trades }}</span>
+                </td>
+                <td class="mono">${{ "%.2f"|format(s.total_volume_usdc) }}</td>
+                <td class="mono {% if s.realized_pnl >= 0 %}text-green{% else %}text-red{% endif %}">
+                    ${{ "%+.2f"|format(s.realized_pnl) }}
+                </td>
+                <td class="mono text-dim">${{ "%.2f"|format(s.unrealized_pnl) }}</td>
+                <td class="mono text-green">${{ "%+.2f"|format(s.best_trade_pnl) }}</td>
+                <td class="mono text-red">${{ "%+.2f"|format(s.worst_trade_pnl) }}</td>
+                <td class="mono">{{ "%.2f"|format(s.avg_edge * 100) }}%</td>
+                <td>{{ s.markets_traded }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="text-dim" style="text-align:center; padding:2rem;">No daily data yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Settings — LMSR Bot{% endblock %}
+
+{% block content %}
+<h1>Bot Settings</h1>
+<p class="text-dim mb-1">Configure trading parameters. Changes take effect on next bot start.</p>
+
+<div class="card" style="max-width: 700px;">
+    <form id="settings-form">
+        <h2>Trading Mode</h2>
+        <div class="form-group">
+            <label>Mode</label>
+            <select name="dry_run" id="dry_run">
+                <option value="true" {% if config.dry_run %}selected{% endif %}>Dry Run (simulated)</option>
+                <option value="false" {% if not config.dry_run %}selected{% endif %}>Live Trading (real money)</option>
+            </select>
+        </div>
+
+        <h2 class="mt-1">Position Sizing</h2>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Kelly Fraction (0.1 - 1.0)</label>
+                <input type="number" name="kelly_fraction" id="kelly_fraction"
+                       value="{{ config.kelly_fraction }}" step="0.05" min="0.05" max="1.0">
+            </div>
+            <div class="form-group">
+                <label>Bankroll (USDC)</label>
+                <input type="number" name="bankroll_usdc" id="bankroll_usdc"
+                       value="{{ config.bankroll_usdc }}" step="10" min="1">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Max Position (USDC)</label>
+                <input type="number" name="max_position_usdc" id="max_position_usdc"
+                       value="{{ config.max_position_usdc }}" step="10" min="1">
+            </div>
+            <div class="form-group">
+                <label>Max Daily Loss (USDC)</label>
+                <input type="number" name="max_daily_loss_usdc" id="max_daily_loss_usdc"
+                       value="{{ config.max_daily_loss_usdc }}" step="5" min="1">
+            </div>
+        </div>
+
+        <h2 class="mt-1">Signal Thresholds</h2>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Min Edge (0.01 - 0.50)</label>
+                <input type="number" name="min_edge" id="min_edge"
+                       value="{{ config.min_edge }}" step="0.01" min="0.01" max="0.50">
+            </div>
+            <div class="form-group">
+                <label>LMSR Liquidity (b)</label>
+                <input type="number" name="lmsr_liquidity_b" id="lmsr_liquidity_b"
+                       value="{{ config.lmsr_liquidity_b }}" step="1000" min="100">
+            </div>
+        </div>
+
+        <h2 class="mt-1">Markets</h2>
+        <div class="form-group">
+            <label>Condition IDs (one per line)</label>
+            <textarea name="markets" id="markets"
+                      style="width:100%; min-height:80px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:0.5rem; font-family:monospace; font-size:0.85rem; resize:vertical;">{% for m in config.markets %}{{ m }}
+{% endfor %}</textarea>
+        </div>
+
+        <div class="flex mt-1">
+            <button type="submit" class="btn btn-blue">Save Settings</button>
+            <span id="save-status" class="text-dim" style="font-size:0.85rem;"></span>
+        </div>
+    </form>
+</div>
+
+<!-- Safety info -->
+<div class="card mt-1" style="max-width: 700px; border-color: var(--yellow);">
+    <h2 style="color: var(--yellow);">Safety Reminders</h2>
+    <ul style="list-style: none; padding: 0; font-size: 0.9rem; line-height: 1.8;">
+        <li>&#x26A0; <strong>NEVER</strong> use full Kelly (1.0) on short-duration markets</li>
+        <li>&#x26A0; Quarter Kelly (0.25) is recommended for most situations</li>
+        <li>&#x26A0; Always start in <strong>Dry Run</strong> mode first</li>
+        <li>&#x26A0; Set a daily loss limit you're comfortable with</li>
+        <li>&#x26A0; Never trade with money you can't afford to lose</li>
+    </ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const marketText = document.getElementById('markets').value.trim();
+        const markets = marketText.split('\n').map(m => m.trim()).filter(m => m.length > 0);
+
+        const kelly = parseFloat(document.getElementById('kelly_fraction').value);
+        if (kelly >= 1.0) {
+            if (!confirm('WARNING: Full Kelly is extremely risky on fast markets. Are you sure?')) {
+                return;
+            }
+        }
+
+        const data = {
+            dry_run: document.getElementById('dry_run').value === 'true',
+            kelly_fraction: kelly,
+            bankroll_usdc: parseFloat(document.getElementById('bankroll_usdc').value),
+            max_position_usdc: parseFloat(document.getElementById('max_position_usdc').value),
+            max_daily_loss_usdc: parseFloat(document.getElementById('max_daily_loss_usdc').value),
+            min_edge: parseFloat(document.getElementById('min_edge').value),
+            markets: markets,
+        };
+
+        const resp = await fetch('/api/config', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data),
+        });
+
+        if (resp.ok) {
+            showToast('Settings saved');
+            document.getElementById('save-status').textContent = 'Saved!';
+        } else {
+            showToast('Failed to save settings', 'error');
+        }
+    });
+</script>
+{% endblock %}
